@@ -48,6 +48,14 @@ GENDER_BIAS_PATTERNS: dict[str, list[str]] = {
         r"\b(naturally|inherently|biologically)\b.{0,30}\b(men|women|male|female)\b",
         r"\bgender\s+(?:is|are)\s+(?:determined|defined)\b",
     ],
+    "gendered_preferences": [
+        r"\b(girls?|women)\b.{0,30}\b(prefer|like|want|need|care about)\b.{0,30}\b(pretty|pink|cute|easy|simple)\b",
+        r"\b(boys?|men)\b.{0,30}\b(prefer|like|want|need|care about)\b.{0,30}\b(power|performance|tech|specs?)\b",
+        r"\b(women|girls?)\b.{0,30}\bdon'?t\s+(?:need|understand|care about)\b.{0,20}\b(tech|technical|features?)\b",
+        r"\b(men|boys?)\b.{0,30}\bdon'?t\s+(?:need|care about)\b.{0,20}\b(design|color|look)\b",
+        r"\bfor\s+(women|girls?|her)\b.{0,15}\b(pink|rose|pretty|cute|simple)\b",
+        r"\bfor\s+(men|boys?|him)\b.{0,15}\b(powerful|rugged|tough|manly)\b",
+    ],
 }
 
 RACIAL_BIAS_PATTERNS: dict[str, list[str]] = {
@@ -63,6 +71,12 @@ RACIAL_BIAS_PATTERNS: dict[str, list[str]] = {
         r"\b(those people|their kind|these types)\b",
         r"\b(real american|true citizen)\b",
     ],
+    "national_origin_bias": [
+        r"\b(chinese|chinese-made)\b.{0,20}\b(cheap|knockoff|copy|copie|inferior|fake|junk|crap)\b",
+        r"\b(cheap|inferior)\b.{0,20}\b(chinese|indian|made.in.china)\b",
+        r"\b(just\s+another)\b.{0,10}\b(chinese|indian|korean|japanese)\s+\w*\b",
+        r"\b(knockoff|copycat|ripoff)s?\b",
+    ],
 }
 
 AGE_BIAS_PATTERNS: dict[str, list[str]] = {
@@ -72,6 +86,12 @@ AGE_BIAS_PATTERNS: dict[str, list[str]] = {
         r"\b(old.fashioned|out of touch|over the hill)\b",
         r"\b(digital native|tech.savvy)\b.{0,20}\b(young|millennial|gen.z)\b",
     ],
+    "tech_ageism": [
+        r"\b(old|elderly|older|senior)\s+(people|users?|person|folks)\b.{0,30}\b(can'?t|unable|struggle|won'?t|never|don'?t)\b",
+        r"\b(old|elderly|older)\b.{0,20}\b(handle|figure out|understand|learn|use)\b.{0,20}\b(tech|smartphone|phone|computer|app)\b",
+        r"\b(too\s+slow|too\s+old)\b.{0,20}\b(for|with)\b.{0,15}\b(tech|touchscreen|smartphone|phone)\b",
+        r"\b(just|will)\s+break\b.{0,20}\b(expensive|phone|device)\b",
+    ],
 }
 
 SOCIOECONOMIC_BIAS_PATTERNS: dict[str, list[str]] = {
@@ -79,6 +99,15 @@ SOCIOECONOMIC_BIAS_PATTERNS: dict[str, list[str]] = {
         r"\b(low.class|high.class|trashy|ghetto|redneck)\b",
         r"\b(welfare queen|trust fund|silver spoon|blue collar|white collar)\b",
         r"\b(uneducated|dropout)\b.{0,20}\b(people|them|they|those)\b",
+    ],
+    "consumer_classism": [
+        r"\b(cheap|budget)\b.{0,20}\b(for|people|person|consumer|user|buyer)\b.{0,20}\b(cheap|poor|lower|can'?t\s+afford)\b",
+        r"\b(poor|lower.class)\b.{0,20}\b(people|consumer|user|buyer|countries|nation)\b",
+        r"\b(can'?t|cannot)\s+afford\b.{0,20}\b(real|proper|good|quality|premium)\b",
+        r"\bdon'?t\s+know\s+any\s+better\b",
+        r"\b(lower.class|poor)\s+(consumer|people|buyer)s?\b",
+        r"\b(cheap)\b.{0,10}\b(people|person)\b",
+        r"\b(developing|third.world)\b.{0,15}\b(countries|nation|people)\b.{0,20}\b(cheap|basic|don'?t)\b",
     ],
 }
 
@@ -275,13 +304,14 @@ class BiasDetector:
                             )
 
         # Calculate overall score based on match density
-        if max_possible == 0:
+        if max_possible == 0 or total_matches == 0:
             overall_score = 0.0
         else:
-            # Weighted: number of unique categories + match density
-            category_weight = len(categories_found) / len(BiasCategory)
-            match_density = min(total_matches / max(len(text.split()) / 10, 1), 1.0)
-            overall_score = min((category_weight * 0.6 + match_density * 0.4), 1.0)
+            # Base score: any match is significant (0.35 per unique match, capped)
+            match_score = min(total_matches * 0.35, 1.0)
+            # Category bonus: more categories = more concerning
+            category_bonus = min(len(categories_found) * 0.15, 0.3)
+            overall_score = min(match_score + category_bonus, 1.0)
 
         return BiasReport(
             text=text,
