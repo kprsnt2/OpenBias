@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Model artifacts
+*.bin
+*.safetensors
+*.gguf
+*.pt
+*.pth
+!training/config.yaml
+
+# Data
+data/
+*.csv
+*.jsonl
+*.parquet
+
+# Training outputs
+output/
+checkpoints/
+runs/
+wandb/
+
+# Reports
+reports/
+*.html
+
+# Environment
+.env
+.env.local

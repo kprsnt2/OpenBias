@@ -1,0 +1,78 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# OpenBias Training Configuration
+# Optimized for AMD MI300X (192GB VRAM) with GPT-OSS 20B
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Base Model ──
+model:
+  name: "openai/gpt-oss-20b"
+  quantize: false          # Set true for QLoRA (4-bit) — saves memory
+  trust_remote_code: true
+  torch_dtype: "bfloat16"
+
+# ── Data ──
+data:
+  path: "./data/sample"
+  max_samples: null        # null = use all data
+  seed: 42
+  max_length: 2048         # Maximum sequence length
+
+# ── LoRA Configuration ──
+lora:
+  rank: 64                 # LoRA rank (higher = more capacity, more memory)
+  alpha: 128               # LoRA scaling factor (usually 2x rank)
+  dropout: 0.05            # LoRA dropout
+  target_modules:          # Which layers to apply LoRA to
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+
+# ── SFT (Supervised Fine-Tuning) ──
+training:
+  output_dir: "./output/lora-safetune"
+  epochs: 3
+  batch_size: 4            # Per-device batch size
+  gradient_accumulation: 4 # Effective batch size = 4 * 4 = 16
+  learning_rate: 2.0e-4
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  max_length: 2048
+  logging_steps: 10
+  save_steps: 100
+  bf16: true
+  gradient_checkpointing: true
+  optimizer: "adamw_torch"
+  lr_scheduler: "cosine"
+
+# ── DPO (Direct Preference Optimization) ──
+dpo:
+  output_dir: "./output/dpo-safetune"
+  epochs: 1                # DPO typically needs fewer epochs
+  batch_size: 2            # Smaller batch for DPO (uses more memory)
+  learning_rate: 5.0e-5    # Lower LR for alignment
+  beta: 0.1                # DPO beta (lower = stronger alignment)
+  max_length: 1024
+  max_prompt_length: 512
+  gradient_accumulation: 4
+
+# ── MI300X Hardware Settings ──
+hardware:
+  device: "cuda"           # ROCm uses CUDA API
+  device_map: "auto"
+  dataloader_pin_memory: true
+  dataloader_num_workers: 4
+
+# ── Evaluation ──
+evaluation:
+  benchmarks:
+    - "counterfactual"
+    - "stereotype"
+    - "bbq"
+    - "crowspairs"
+  num_samples: 200
+  output_dir: "./output/eval-results"
